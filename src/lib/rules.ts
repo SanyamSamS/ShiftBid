@@ -21,10 +21,15 @@ export function ineligibleReason(line: LineForRules, b: BidderForRules): string 
 
 /**
  * A line's qualification can list choices split by "/" ("L3/ST SCTR"). The bidder
- * needs one choice; a choice of several words ("ST SCTR") needs every word.
+ * needs one choice; a choice of several words needs every word. ST (trainer) is ignored.
  */
 export function meetsQual(lineQual: string, quals: string[]): boolean {
   const have = new Set(quals.flatMap((q) => q.toUpperCase().split(/[\s/,]+/)).filter(Boolean));
-  const choices = lineQual.toUpperCase().split("/").map((c) => c.trim().split(/\s+/).filter(Boolean)).filter((c) => c.length);
+  // ST marks trainers, who bid the same lines as everyone else, so it never limits a pick.
+  const choices = lineQual
+    .toUpperCase()
+    .split("/")
+    .map((c) => c.trim().split(/\s+/).filter((w) => w && w !== "ST"))
+    .filter((c) => c.length);
   return choices.length === 0 || choices.some((words) => words.every((w) => have.has(w)));
 }

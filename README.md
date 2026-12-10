@@ -16,7 +16,7 @@ English and French throughout.
 3. The person whose slot is open can pick. After their slot ends they can still pick from what's left; that pick is marked late.
 4. Closing the bid gives everyone still without a line their highest open favourite they qualify for, then the lowest-numbered open line they qualify for. Anyone left is listed as an exception for an admin.
 
-Rules: a line's L-SPQ must be one of the person's qualifications (`L3/ST SCTR` means L3, or both ST and SCTR). "Can Not Bid HBS Line" in the notes keeps the person off any line with an HBS day. "P - 123456" in the notes makes 123456 their proxy.
+Rules: a line's L-SPQ must be one of the person's qualifications (`L3/ST SCTR` means L3 or SCTR; ST marks trainers, who bid the same lines). "Can Not Bid HBS Line" in the notes keeps the person off any line with an HBS day. "P - 123456" in the notes makes 123456 their proxy.
 
 Safety: every pick locks the bid row, so picks run one at a time, and the database allows one line per person and one person per line. A repeated request (double tap, retry) returns the first answer. The record is add-only (the database refuses edits and deletes) and each entry carries a hash of the one before it.
 

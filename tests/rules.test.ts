@@ -69,10 +69,11 @@ describe("who may take a line", () => {
     expect(ineligibleReason({ qual: "HBS", areas: ["1HBS"] }, { quals: ["L3", "HBS"], restrictions: [] })).toBeNull();
     expect(ineligibleReason({ qual: null, areas: ["1TB"] }, { quals: [], restrictions: [] })).toBeNull();
   });
-  it("accepts any one of the choices in a combined qualification", () => {
+  it("accepts any one of the choices and ignores ST (trainers)", () => {
     expect(meetsQual("L3/ST SCTR", ["L3"])).toBe(true);
-    expect(meetsQual("L3/ST SCTR", ["ST", "SCTR"])).toBe(true);
-    expect(meetsQual("L3/ST SCTR", ["SCTR"])).toBe(false);
+    expect(meetsQual("L3/ST SCTR", ["SCTR"])).toBe(true); // ST = trainer, bids the same lines
+    expect(meetsQual("L3/ST SCTR", ["HBS"])).toBe(false);
+    expect(meetsQual("ST", [])).toBe(true);
   });
   it("keeps someone who can't bid HBS off any line with an HBS day", () => {
     expect(ineligibleReason({ qual: null, areas: ["1TB", "1HBS"] }, { quals: [], restrictions: ["HBS"] })).toMatch(/HBS/);
