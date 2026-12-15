@@ -16,9 +16,12 @@ export type SessionUser = {
   lastName: string;
   role: Role;
   lang: "en" | "fr";
+  isMaster: boolean;
 };
 
 export const SESSION_COOKIE = "sb_session";
+/** While a master account is stepped into someone else's account, its own session waits here. */
+export const MASTER_COOKIE = "sb_master";
 const SESSION_HOURS = 12;
 
 // A small brake on password guessing. It is per server process; a shared store
@@ -72,7 +75,7 @@ export async function activate(workplace: string, empNo: string, code: string, p
   return createSession(u.id);
 }
 
-async function createSession(userId: string): Promise<string> {
+export async function createSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   await pool().query(
     "insert into auth_sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(hours => $3))",
@@ -81,8 +84,8 @@ async function createSession(userId: string): Promise<string> {
   return token;
 }
 
-export async function setSessionCookie(token: string) {
-  (await cookies()).set(SESSION_COOKIE, token, {
+export async function setSessionCookie(token: string, name = SESSION_COOKIE) {
+  (await cookies()).set(name, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -94,15 +97,17 @@ export async function setSessionCookie(token: string) {
 export async function signOut() {
   const jar = await cookies();
   const t = jar.get(SESSION_COOKIE)?.value;
-  if (t) await pool().query("delete from auth_sessions where token_hash = $1", [sha256(t)]);
+  const m = jar.get(MASTER_COOKIE)?.value;
+  for (const x of [t, m]) if (x) await pool().query("delete from auth_sessions where token_hash = $1", [sha256(x)]);
   jar.delete(SESSION_COOKIE);
+  jar.delete(MASTER_COOKIE);
 }
 
-export async function currentUser(): Promise<SessionUser | null> {
-  const t = (await cookies()).get(SESSION_COOKIE)?.value;
+export async function currentUser(cookie = SESSION_COOKIE): Promise<SessionUser | null> {
+  const t = (await cookies()).get(cookie)?.value;
   if (!t) return null;
   const r = await pool().query(
-    `select u.id, u.employer_id, e.name as employer_name, u.emp_no, u.first_name, u.last_name, u.role, u.lang
+    `select u.id, u.employer_id, e.name as employer_name, u.emp_no, u.first_name, u.last_name, u.role, u.lang, u.is_master
        from auth_sessions s join users u on u.id = s.user_id join employers e on e.id = u.employer_id
       where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(t)],
@@ -111,7 +116,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   if (!u) return null;
   return {
     id: u.id, employerId: u.employer_id, employerName: u.employer_name, empNo: u.emp_no,
-    firstName: u.first_name, lastName: u.last_name, role: u.role, lang: u.lang,
+    firstName: u.first_name, lastName: u.last_name, role: u.role, lang: u.lang, isMaster: u.is_master,
   };
 }
 
@@ -120,4 +125,12 @@ export async function requireUser(...roles: Role[]): Promise<SessionUser> {
   if (!u) throw new BidError("signed_out", "Please sign in.", 401);
   if (roles.length && !roles.includes(u.role)) throw new BidError("forbidden", "You don't have access to this.", 403);
   return u;
+}
+
+/** The master account behind this browser: signed in as itself, or stepped into someone else. */
+export async function masterUser(): Promise<SessionUser | null> {
+  const parked = await currentUser(MASTER_COOKIE);
+  if (parked?.isMaster) return parked;
+  const u = await currentUser();
+  return u?.isMaster ? u : null;
 }

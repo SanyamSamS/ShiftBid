@@ -12,6 +12,8 @@ import { linesCsv, seniorityCsv } from "./fixtures";
 
 const WORKPLACE = process.env.SEED_WORKPLACE ?? "DEMO";
 const PASSWORD = process.env.SEED_PASSWORD ?? "demo-pass-1";
+const MASTER_EMP = process.env.SEED_MASTER_EMP ?? "1";
+const MASTER_PASSWORD = process.env.SEED_MASTER_PASSWORD ?? "master-pass-1";
 
 async function main() {
   const people = Number(process.argv[2] ?? 60);
@@ -33,6 +35,12 @@ async function main() {
       )).rows[0].id as string;
     const adminId = await upsert("900001", "Dana", "Admin", "admin");
     await upsert("900002", "Riley", "Union", "union");
+    // Master login: an admin that can step into any account here (demo and testing only).
+    await c.query(
+      `insert into users (employer_id, emp_no, first_name, last_name, role, password_hash, is_master) values ($1, $2, 'Master', 'Login', 'admin', $3, true)
+       on conflict (employer_id, emp_no) do update set role = 'admin', is_master = true, password_hash = excluded.password_hash`,
+      [employerId, MASTER_EMP, await hashPassword(MASTER_PASSWORD)],
+    );
     return { employerId, adminId };
   });
 
@@ -60,6 +68,7 @@ async function main() {
   const token = (await pool().query("select public_token from bids where id = $1", [bidId])).rows[0].public_token;
   console.log(`
 Workplace code: ${WORKPLACE}   password for everyone: ${PASSWORD}
+Master login: Emp# ${MASTER_EMP}, password ${MASTER_PASSWORD} (tap Switch to become anyone)
 Admin: 900001   Union rep: 900002
 First bidders: ${top.map((t) => `#${t.rank} ${t.first_name} ${t.last_name} (${t.emp_no})`).join(", ")}
 Bid ${bidId}: ${people} people, ${lineCount} lines, ${seconds}s each, first slot ${first.toFormat("HH:mm")}

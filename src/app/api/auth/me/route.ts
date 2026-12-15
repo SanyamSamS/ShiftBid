@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { api, body } from "@/lib/api";
-import { currentUser, requireUser } from "@/lib/auth";
+import { currentUser, masterUser, requireUser } from "@/lib/auth";
 import { pool } from "@/lib/db";
 
 export const GET = api(async () => {
-  return Response.json({ user: await currentUser() });
+  const [user, master] = await Promise.all([currentUser(), masterUser()]);
+  return Response.json({ user, master: !!master });
 });
 
 const S = z.object({ lang: z.enum(["en", "fr"]) });

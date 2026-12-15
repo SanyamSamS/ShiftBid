@@ -286,7 +286,7 @@ export function TopBar({ title, sub, right }: { title: string; sub?: string; rig
           <div className="brand">{title}</div>
           {sub && <div className="sub" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</div>}
         </div>
-        <div className="row">{right}</div>
+        <div className="row"><MasterSwitch />{right}</div>
       </div>
     </header>
   );
@@ -321,4 +321,62 @@ export function areaCodes(lines: LineData[]) {
   const set = new Set<string>();
   for (const l of lines) for (const d of l.days) if (d.area) set.add(d.area);
   return [...set].sort();
+}
+
+type Person = { empNo: string; name: string; role: string; rank: number | null };
+
+function homeFor(role: string) {
+  return role === "admin" ? "/admin" : role === "union" ? "/union" : "/bid";
+}
+
+/** Shown only to the master account: step into anyone in the workplace, or back. */
+export function MasterSwitch() {
+  const [on, setOn] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<{ master: { empNo: string; name: string }; people: Person[] } | null>(null);
+  const [me, setMe] = useState<string>("");
+  useEffect(() => {
+    fetchJson<{ user: { empNo: string; firstName: string; lastName: string } | null; master: boolean }>("/api/auth/me")
+      .then((r) => {
+        setOn(r.master);
+        if (r.user) setMe(`${r.user.firstName} ${r.user.lastName}`.trim());
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const tm = setTimeout(() => {
+      fetchJson<typeof list>(`/api/auth/master?q=${encodeURIComponent(q)}`).then(setList).catch(() => {});
+    }, 200);
+    return () => clearTimeout(tm);
+  }, [open, q]);
+  if (!on) return null;
+  const go = async (empNo: string | null) => {
+    const r = await fetchJson<{ role: string }>("/api/auth/master", { method: "POST", json: { empNo } });
+    window.location.href = homeFor(r.role);
+  };
+  return (
+    <>
+      <button type="button" className="btn small" style={{ background: "#14171f", color: "#fff", borderColor: "#14171f" }} onClick={() => setOpen(true)}>
+        Switch
+      </button>
+      {open && (
+        <Sheet title="Switch account (master)" onClose={() => setOpen(false)}>
+          <p className="small muted" style={{ margin: 0 }}>Now signed in as {me}. Each switch is saved in the record.</p>
+          {list && <button type="button" className="btn block" onClick={() => go(null)}>Back to master ({list.master.name})</button>}
+          <input className="input" type="search" placeholder="Search name or Emp#" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <div className="divide">
+            {list?.people.map((p) => (
+              <button key={p.empNo} type="button" className="item" style={{ width: "100%", border: 0, background: "none", textAlign: "left", cursor: "pointer", font: "inherit" }} onClick={() => go(p.empNo)}>
+                <span className="num faint" style={{ width: 56 }}>{p.rank ? `#${p.rank}` : ""}</span>
+                <span style={{ flex: 1 }}>{p.name}<br /><span className="small faint">{p.empNo}</span></span>
+                <span className={`pill ${p.role === "employee" ? "taken" : "mine"}`}>{p.role}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
 }

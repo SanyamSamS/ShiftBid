@@ -29,6 +29,7 @@ npm install
 cp .env.example .env.local        # set DATABASE_URL
 npm run migrate
 npm run seed                      # demo workplace DEMO, made-up people, a live bid; prints logins
+                                  # master login: Emp# 1, password master-pass-1 (Switch button = become anyone)
 npm run dev                       # http://localhost:3000
 ```
 
